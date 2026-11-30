@@ -1,5 +1,4 @@
 //! Contextual boosting: correlate distinct rules per source IP.
-//!
 //! Each IP's timestamped events are sorted once by `(epoch_secs, line_no)` and
 //! swept with a sliding window, so the whole pass is `O(n log n)` per IP
 //! (sorting) plus `O(n)` for the sweep. Every event enters and leaves the
@@ -24,8 +23,7 @@ struct Timed {
     index: usize,
 }
 
-/// Multiplier and optional reason for every event, in input order.
-///
+/// Multiplier and optional reason for every event, in input order
 /// Only events carrying a timestamp take part: they are grouped per source IP,
 /// sorted by `(epoch_secs, line_no)`, and for each distinct timestamp `t` the
 /// forward window `[t, t + window_secs]` (inclusive) is scanned for distinct
