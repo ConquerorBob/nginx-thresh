@@ -2,7 +2,7 @@
 
 Log analyzer for nginx access logs. I built tresh because i got tired of having to use a combination of grep, uniq and awk to parse my logs for any malicious patterns
 
-This is for anyone who runs nginx and wants a quick read on what hit them without standing up a log pipeline. It is one binary with no config file, and it makes no network calls.
+This is for anyone who runs nginx and wants a quick view on what hit them. It is one binary with no config file, and it makes no network calls.
 
 ## Install
 
@@ -12,17 +12,8 @@ Linux and macOS:
 # install or update to the latest release
 curl -fsSL https://raw.githubusercontent.com/ConquerorBob/nginx-thresh/main/install.sh | sudo sh -s --
 
-Windows PowerShell:
 
-```powershell
-irm https://raw.githubusercontent.com/ConquerorBob/nginx-thresh/main/install.ps1 | iex
-```
-
-The script picks the archive for Linux x86_64 or arm64, macOS Intel or Apple Silicon, or Windows x86_64. It checks the SHA-256 and installs to `~/.local/bin` for a normal user, or `/usr/local/bin` when run as root. It tells you if the install directory is not on your PATH. Set `THRESH_VERSION=v0.1.3` to pin a release or `THRESH_INSTALL_DIR` to choose another directory. The archives and checksums are also on the [releases page](https://github.com/ConquerorBob/nginx-thresh/releases).
-
-Running the installer a second time updates in place. It reads the version already on disk before downloading anything, so when you are current it prints `already up to date` and stops. When a newer release exists it prints both versions and replaces the binary. Two flags cover the rest: `--check` reports the state without writing anything and exits 0 when nothing needs doing or 1 when an install or update is required, and `--force` reinstalls the same version. If the binary on disk is newer than the latest release, the script stops instead of quietly downgrading it; `--force` or an explicit `THRESH_VERSION` overrides that.
-
-Flags go after `sh -s --`. Anywhere before that point they belong to `sh`, which exits with `Illegal option` and never runs the script. With sudo it is the same: `... | sudo sh -s -- --force`.
+Flags go after `sh -s --`. e.g ... | sudo sh -s -- --force`.
 
 ## Build from source
 
@@ -39,10 +30,10 @@ With no path argument, thresh prints its banner and asks for a log path. It acce
 thresh /var/log/nginx/access.log
 ```
 
-Here is a real run against the demo log. The ASCII banner and live progress bar are not part of this block; the numbers and rows are untouched.
+Here is a real run against the demo log.
 
 ```bash
-./target/release/thresh demo/access-demo.log --no-color --top 10
+thresh demo/access-demo.log --no-color --top 10
 ```
 
 ```
@@ -121,9 +112,7 @@ Here is a real run against the demo log. The ASCII banner and live progress bar 
 
 `Lines 600,219 scanned · 3 malformed` means the reader got through the whole 112.37 MiB file and only three lines did not match a supported layout.
 
-`Execution 569.91 ms · 8 workers` and `1.05M/s` are from this machine. A one-thread run of the same file took 2.78 s at 215.8K/s, with the same 381 events in the same order.
-
-The worker count is the number that actually ran, not the one I asked for. This box reports 12 CPUs, so thresh asks for 12 threads, but the file splits into eight 16 MiB chunks. Eight workers is all the work there is, even though `--help` caps the automatic count at 16.
+`Execution 569.91 ms · 8 workers` and `1.05M/s` are from my machine. A one-thread run of the same file took 2.78 s at 215.8K/s, with the same 381 events in the same order.
 
 `381 suspicious events · 9 unique offending IPs` counts rule hits, not requests. One URL can trip three rules, and each stateful detector adds one event per offending IP when it fires. Nine source IPs produced all 381. The `TOP THREATS` list collapses multiple hits from the same log line into one row so you see distinct requests instead of the same payload three times.
 
@@ -134,11 +123,6 @@ Each detail line starts with the rule name and ID, then the evidence excerpt, th
 If nothing fires, the top list is replaced by a single all-clear panel; the summary still prints the line count and timing.
 
 Do not read the score as a probability. A 26 means the request is several times more interesting than the 8.0 rows below it, not that there is a 26 percent chance of compromise.
-
-## Terminal output
-`--ascii` prints `-`, `|`, `+`, `->` and `*` where the box-drawing glyphs would go. It is for consoles with a legacy code page. On Windows I set the console output code page to UTF-8 and enable virtual-terminal sequences at startup. If the UTF-8 switch fails, thresh uses the ASCII set, so the columns still line up.
-
-`NO_COLOR` with any non-empty value turns colour off, same as `--no-color`, and so does a pipe. `THRESH_ACCENT` sets the accent; it takes `#9D7CD8`, `9D7CD8` or `157,124,216`, and anything it cannot parse falls back to the default. The progress bar stays at 16 colours, because indicatif has no 24-bit colour to give it.
 
 ## Demo log
 
@@ -178,10 +162,6 @@ AUTH-001 covers that expired-token case. It fires on a burst of 401s from one IP
 
 SCAN-001 is the enumeration detector. It fires when one IP hits at least `max(--threshold, 25)` distinct 404/403 paths in a window. At the default threshold that is 25 paths. Static asset extensions such as `.css`, `.js`, images and fonts are excluded, because a 403 burst on those is more often signed-URL expiry or hotlink protection than a directory walk. Severity is fixed at 5.
 
-SSRF-001 used to be the noisy one. It is base severity 2 now and only fires when a fetch-shaped parameter carries an absolute URL whose host is an IP literal or a dotless internal name. `?url=https://checkout.example.com/pay` is clean. SSRF-003, SSRF-004, SSRF-005 and SSRF-009 keep their 7 to 9 weights for loopback, private ranges, cloud metadata and host parameters aimed inward. SSRF-006, SSRF-007 and SSRF-008 cover dangerous schemes, internal service ports and obfuscated loopback at 8.
-
-WEBSHELL-004 also got narrower. It needs a command-looking value after `?cmd=`, so `?cmd=download` and `?cmd=add-to-cart` stay clean. Log4Shell has a rule for the nested `${${lower:j}ndi:...}` bypass, and SQLi matches a comment-stripped copy of the target, so `UN/**/ION SEL/**/ECT` reads as `union select`.
-
 The dashboard prints the rule ID and rule name on each detail line. [docs/detections.md](docs/detections.md) has a section per family with representative IDs, examples, and the stateful detectors in more detail.
 
 ## How scoring works
@@ -203,7 +183,7 @@ Rule severity is 1 to 10 and lives in the rule definition. The base cap at 12.5 
 
 Context is per source IP and per time window. For each event, thresh looks forward `--window` seconds (300 by default) and counts distinct rule IDs from the same IP in that range. Two distinct rules give 1.15, three give 1.30, and each extra adds 0.15, up to a cap of 2.5. Repeats of the same rule do not stack. Ten identical SQLi attempts from one IP still get 1.0; ten different attack types get 2.35.
 
-The window looks forward from each event, not backward. Early events in a burst see the rest of the burst and get the full multiplier. The last event in the burst sees only itself. That is why the top two SQLi rows in the demo carry 2.50 and 2.35 multipliers instead of one shared number. It also means the first hit from a noisy IP tends to rank highest, which is the row I want to read first.
+The window looks forward from each event, not backward. Early events in a burst see the rest of the burst and get the full multiplier. The last event in the burst sees only itself. That is why the top two SQLi rows in the demo carry 2.50 and 2.35 multipliers. It also means the first hit from a noisy IP tends to rank highest, which is the row I want to read first.
 
 The worked example from the demo output: rank #1 is SQLI-001, severity 9, status 200. `9 x 1.25 = 11.25`. The IP had at least 11 distinct rules within 300 seconds, so `1 + 0.15 x 10 = 2.50`, and 2.50 is the cap. `11.25 x 2.50 = 28.125`, rounded to 28.13. Rank #2 is `11.25 x 2.35 = 26.4375`, rounded to 26.44.
 
