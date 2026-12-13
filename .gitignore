@@ -2,3 +2,8 @@
 /demo/*.log
 .env
 .env.*
+
+# internal audit docs, kept locally, not published
+docs/qa-report.md
+docs/validation-report.md
+docs/validation-after.md
